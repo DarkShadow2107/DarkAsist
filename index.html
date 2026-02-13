@@ -1,0 +1,1282 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DarkAsist | 11/B</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/showdown/2.1.0/showdown.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #070c16;
+      --card-bg: #0f1b33;
+      --accent: #5dd6c4;
+      --accent2: #7aa7ff;
+      --warn: #ffcc66;
+      --text: #eaf0ff;
+      --muted: #9fb0d0;
+      --border: rgba(255, 255, 255, 0.1);
+      --radius: 16px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; scroll-behavior: smooth; }
+    body {
+      margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text);
+      overflow-x: hidden; min-height: 100vh;
+    }
+
+    nav {
+      position: fixed; top: 0; width: 100%; height: 70px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 25px; z-index: 1000; background: rgba(7, 12, 22, 0.85);
+      backdrop-filter: blur(15px); border-bottom: 1px solid var(--border);
+    }
+    .nav-brand { font-weight: 800; color: var(--accent); font-size: 22px; letter-spacing: 1px; }
+    
+    .menu-btn { cursor: pointer; display: flex; flex-direction: column; gap: 6px; z-index: 1100; }
+    .menu-btn div { width: 26px; height: 2px; background: var(--accent); transition: 0.3s; }
+
+    .drawer {
+      position: fixed; top: 0; right: -320px; width: 300px; height: 100%;
+      background: var(--card-bg); border-left: 1px solid var(--border);
+      z-index: 1050; transition: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      padding-top: 100px; display: flex; flex-direction: column;
+    }
+    .drawer.open { right: 0; box-shadow: -20px 0 40px rgba(0,0,0,0.7); }
+    .drawer a {
+      padding: 18px 40px; text-decoration: none; color: var(--text);
+      font-size: 17px; border-bottom: 1px solid var(--border); transition: 0.2s;
+    }
+    .drawer a:hover { background: rgba(93, 214, 196, 0.1); color: var(--accent); }
+
+    .page { display: none; padding: 100px 15px 50px; max-width: 1200px; margin: 0 auto; }
+    .page.active { display: block; animation: fadeIn 0.4s ease; }
+    @keyframes fadeIn { from {opacity: 0; transform: translateY(15px);} to {opacity: 1; transform: translateY(0);} }
+
+    .hero {
+      height: 80vh; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; text-align: center;
+    }
+    .hero h1 {
+      font-size: clamp(50px, 10vw, 120px); margin: 0; font-weight: 900;
+      background: linear-gradient(to bottom, #fff, var(--muted));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero p { color: var(--accent); letter-spacing: 5px; text-transform: uppercase; font-size: 14px; }
+
+    .panel { background: rgba(255,255,255,.04); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 25px; }
+    .panelHead { padding: 15px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); background: linear-gradient(90deg, rgba(122,167,255,.1), rgba(93,214,196,.05)); }
+    
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    input, select, button { background: rgba(0,0,0,0.3); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 10px; outline: none; font-size: 13px; }
+    button { cursor: pointer; background: var(--accent); color: #000; font-weight: bold; border: none; }
+
+    .tableWrap { overflow: auto; border-radius: 12px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; min-width: 800px; background: rgba(10,16,30,0.4); }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 13px; }
+    th { background: rgba(15,27,51,0.9); color: var(--muted); position: sticky; top: 0; }
+
+    .cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); padding: 15px; }
+    .card { padding: 15px; border: 1px solid var(--border); border-radius: 14px; background: rgba(15,27,51,0.6); }
+
+    .simpleList { display: flex; flex-direction: column; gap: 10px; padding: 15px; }
+    .simpleItem { display: flex; justify-content: space-between; align-items: center; padding: 16px; background: rgba(15,27,51,0.7); border: 1px solid var(--border); border-radius: 12px; }
+    .countBadge { font-size: 11px; background: var(--accent); color: #000; padding: 2px 6px; border-radius: 6px; margin-left: 8px; font-weight: 800; }
+    
+    .now { outline: 2px solid var(--warn); background: rgba(255,204,102,0.08) !important; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); font-size: 11px; }
+    .pill .mini { width: 6px; height: 6px; border-radius: 50%; background: var(--accent2); }
+    .mono { font-family: var(--mono); }
+
+    textarea { width: 100%; height: 400px; background: transparent; border: none; color: var(--text); padding: 20px; font-size: 16px; resize: none; outline: none; }
+    .list-item { display: flex; justify-content: space-between; padding: 15px; border-bottom: 1px solid var(--border); }
+.shelf { 
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); 
+    gap: 20px; padding: 20px; background: rgba(255,255,255,0.02); border-radius: 15px;
+}
+.book-cover { 
+    height: 220px; border-radius: 4px 12px 12px 4px; cursor: pointer; transition: 0.4s;
+    display: flex; flex-direction: column; justify-content: space-between; padding: 20px;
+    border-left: 6px solid rgba(0,0,0,0.3); box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+}
+.book-cover:hover { transform: translateY(-5px) rotateY(-10deg); }
+.category-nav { display: flex; gap: 8px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 10px; }
+.cat-btn { background: var(--card-bg); border: 1px solid var(--border); color: var(--muted); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.cat-btn.active { border-color: var(--accent); color: var(--accent); }
+.editor-container { background: var(--card-bg); padding: 20px; border-radius: 15px; border: 1px solid var(--border); }
+#editor, #preview { 
+    width: 100%; 
+    min-height: 400px; 
+    background: transparent; 
+    border: none; 
+    color: var(--text); 
+    outline: none; 
+    font-size: 16px; 
+    line-height: 1.6; 
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+
+.modal-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.85); display: none; align-items: center; justify-content: center; z-index: 2000; backdrop-filter: blur(5px); }
+.modal { background: var(--card-bg); padding: 25px; border-radius: 15px; width: 90%; max-width: 400px; border: 1px solid var(--border); }
+.modal input, .modal select { width: 100%; padding: 10px; margin: 10px 0; border-radius: 8px; background: #000; border: 1px solid var(--border); color: white; }
+.hw-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 15px; background: rgba(15,27,51,0.7);
+    border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px;
+}
+.hw-content { flex: 1; }
+.hw-meta { display: flex; gap: 8px; margin-top: 5px; align-items: center; }
+.priority-dot { width: 8px; height: 8px; border-radius: 50%; }
+.p-high { background: #ff5555; box-shadow: 0 0 8px #ff5555; }
+.p-mid { background: var(--warn); }
+.p-low { background: var(--accent); }
+.deadline-badge { font-size: 11px; padding: 2px 8px; border-radius: 5px; background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid var(--border); }
+.urgent { border-color: #ff5555; color: #ff5555; animation: pulse 2s infinite; }
+@keyframes pulse { 0% {opacity:1} 50% {opacity:0.5} 100% {opacity:1} }
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+.stat-card {
+    text-align: center;
+    padding: 15px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 12px;
+}
+.progress-container {
+    width: 100%;
+    height: 8px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 4px;
+    margin-top: 15px;
+    overflow: hidden;
+}
+.progress-bar {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.5s ease;
+}
+.quick-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 15px;
+}
+.action-btn {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: 0.3s;
+}
+.action-btn:hover {
+    border-color: var(--accent);
+    background: rgba(93, 214, 196, 0.1);
+}
+.todo-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 15px;
+    background: rgba(15, 27, 51, 0.7);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 8px;
+    gap: 15px;
+    word-break: break-word;
+}
+
+.todo-item.completed {
+    opacity: 0.5;
+    border-color: transparent;
+}
+.todo-item.completed span {
+    text-decoration: line-through;
+    color: var(--muted);
+}.todo-content {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+}
+
+.todo-content span {
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.todo-check {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    accent-color: var(--accent);
+}
+.cal-day {
+  min-height: 80px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px;
+  cursor: pointer;
+  transition: 0.2s;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cal-day:hover { background: rgba(93, 214, 196, 0.1); }
+.cal-day.today { border-color: var(--accent); background: rgba(93, 214, 196, 0.05); }
+.cal-note {
+  font-size: 10px;
+  background: var(--accent2);
+  color: #000;
+  padding: 4px 6px;
+  border-radius: 4px;
+  margin-top: 4px;
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  line-height: 1.2;
+}
+
+  </style>
+</head>
+<body>
+
+  <nav>
+    <div class="nav-brand">DarkAsist</div>
+    <div class="menu-btn" onclick="toggleMenu()">
+      <div id="b1"></div><div id="b2"></div><div id="b3"></div>
+    </div>
+  </nav>
+
+  <div class="drawer" id="drawer">
+    <a href="#" onclick="showPage('home')">🏠 Ana Sayfa</a>
+    <a href="#" onclick="showPage('schedule')">📅 Ders Programı</a>
+    <a href="#" onclick="showPage('homework')">📚 Ödevlerim</a>
+    <a href="#" onclick="showPage('todo')">✅ Yapılacaklar</a>
+    <a href="#" onclick="showPage('notes')">📝 Notlarım</a>
+    <a href="#" onclick="showPage('pomodoro')">⏳ Pomodoro</a>
+    <a href="#" onclick="showPage('calendar'); renderCalendar();">📅 Takvim</a>
+    <a href="#" onclick="showPage('pdf-tools')">📄 PDF Araçları</a>
+    <a href="#" onclick="showPage('settings')">⚙️ Ayarlar</a>
+  </div>
+<section id="home" class="page active">
+  <div class="hero" style="height: auto; padding: 40px 0;">
+    <p>Hoş Geldin,</p>
+    <h1 style="font-size: 60px;">DarkAsist</h1>
+    <p id="motivation-text" style="text-transform: none; letter-spacing: 1px; color: var(--muted); font-size: 16px; margin-top: 10px;"></p>
+  </div>
+  <div id="clock-container" style="text-align: center; margin-bottom: 20px; padding: 10px; background: rgba(255,255,255,0.02); border-radius: 12px;">
+    <div id="live-clock" style="font-size: 32px; font-weight: 700; font-family: var(--mono); color: var(--accent); letter-spacing: 1px;">00:00:00</div>
+    <div id="live-date" style="font-size: 14px; color: var(--muted); letter-spacing: 1px; margin-top: 4px;">1 Ocak 2026</div>
+</div>
+
+  <div class="dashboard-grid">
+    <div class="panel" style="border-left: 4px solid var(--accent); padding: 20px;">
+      <span class="pill">CANLI DURUM</span>
+      <h2 id="dashLiveTitle" style="margin: 15px 0 5px 0;">Ders Yok</h2>
+      <p id="dashLiveSub" style="color: var(--muted); margin-bottom: 15px;">Şu an dinlenme zamanı.</p>
+      <div id="countdownText" style="font-size: 12px; color: var(--warn); font-family: var(--mono);"></div>
+      <div class="progress-container">
+        <div id="dashProgress" class="progress-bar"></div>
+      </div>
+    </div>
+
+    <div class="panel" style="padding: 20px;">
+      <h3 style="margin-top:0">📊 Bugünün Özeti</h3>
+      <div style="display: flex; justify-content: space-around; gap: 10px;">
+        <div class="stat-card">
+          <div id="statHw" style="font-size: 22px; color: var(--accent); font-weight: bold;">0</div>
+          <small>Ödev</small>
+        </div>
+        <div class="stat-card">
+          <div id="statLessons" style="font-size: 22px; color: var(--accent2); font-weight: bold;">0</div>
+          <small>Ders</small>
+        </div>
+        <div class="stat-card">
+          <div id="statNotes" style="font-size: 22px; color: var(--text); font-weight: bold;">0</div>
+          <small>Eser</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="padding: 20px;">
+      <h3 style="margin-top:0">⚡ Hızlı İşlemler</h3>
+      <div class="quick-actions">
+        <button class="action-btn" onclick="showPage('homework')">➕ Ödev Ekle</button>
+        <button class="action-btn" onclick="showPage('notes')">📖 Kütüphaneyi Aç</button>
+        <button class="action-btn" onclick="showPage('schedule')">📅 Tam Program</button>
+        <button class="action-btn" onclick="location.reload()">🔄 Yenile</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="smartHint" class="panel" style="margin-top: 20px; padding: 15px; border: 1px dashed var(--accent); display: flex; align-items: center; gap: 10px;">
+    <span>💡</span>
+    <p id="hintText" style="margin: 0; font-size: 14px; color: var(--muted);"></p>
+  </div>
+</section>
+
+  
+
+  <section id="schedule" class="page">
+    <div class="panel">
+      <div class="panelHead">
+        <strong>Haftalık Program</strong>
+        <div class="controls">
+          <input id="q" type="search" placeholder="Ara…" style="width:120px" />
+          <select id="day">
+            <option value="all">Tüm günler</option>
+            <option value="Pazartesi">Pazartesi</option>
+            <option value="Salı">Salı</option>
+            <option value="Çarşamba">Çarşamba</option>
+            <option value="Perşembe">Perşembe</option>
+            <option value="Cuma">Cuma</option>
+          </select>
+          <select id="view">
+            <option value="table">Tablo</option>
+            <option value="cards">Kartlar</option>
+            <option value="simple">Basit (Özet)</option>
+          </select>
+          <button onclick="window.print()">Yazdır</button>
+        </div>
+      </div>
+
+      <div class="tableWrap" id="tableView">
+        <table>
+          <thead>
+            <tr><th>Gün</th><th>Sıra</th><th>Zaman</th><th>Ders</th><th>Öğretmen</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="cardsView" style="display:none">
+        <div class="cards" id="cards"></div>
+      </div>
+
+      <div id="simpleView" style="display:none">
+        <div class="simpleList" id="simpleList"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panelHead"><strong>Ders Kodları</strong></div>
+      <div style="padding:10px" class="tableWrap">
+        <table>
+          <thead><tr><th>Kod</th><th>Ders Adı</th><th>Hs</th><th>Öğretmen</th></tr></thead>
+          <tbody id="mapBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+<section id="homework" class="page">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+    <h2>📚 Ödev Takibi</h2>
+    <div id="hwStats" style="font-size:12px; color:var(--accent)"></div>
+  </div>
+
+  <div class="panel" style="padding:15px;">
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:10px;">
+      <input type="text" id="hwTitle" placeholder="Ödev konusu nedir?">
+      <select id="hwLesson"></select> </div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr auto; gap:10px;">
+      <input type="date" id="hwDate">
+      <select id="hwPriority">
+        <option value="p-low">Düşük Öncelik</option>
+        <option value="p-mid" selected>Normal Öncelik</option>
+        <option value="p-high">Acil / Yüksek</option>
+      </select>
+      <button onclick="addAdvancedHW()" style="padding:0 20px;">Ekle</button>
+    </div>
+  </div>
+
+  <div id="hwList"></div>
+</section>
+
+ 
+<section id="todo" class="page">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+    <h2>✅ Yapılacaklar</h2>
+    <button onclick="clearCompleted()" style="background:none; color:var(--warn); font-size:12px; border:1px solid var(--border); padding:5px 10px; border-radius:8px;">Tamamlananları Temizle</button>
+  </div>
+  
+  <div class="panel">
+    <div style="padding:15px; display:flex; gap:10px">
+      <input type="text" id="todoInp" placeholder="Yeni bir görev yaz..." style="flex:1">
+      <button onclick="addItem('todo')">Ekle</button>
+    </div>
+    <div id="todoList" style="padding: 0 15px 15px 15px;"></div>
+  </div>
+</section>
+
+  <section id="notes" class="page">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+    <h2>📝 Kütüphanem</h2>
+    <div style="display:flex; gap:10px;">
+      <input id="libSearch" type="search" placeholder="Eser ara..." oninput="searchLib(this.value)" style="width:120px">
+      <button onclick="openM('newBookM')" style="padding:5px 15px;">+</button>
+    </div>
+  </div>
+  
+  <div id="catNav" class="category-nav"></div>
+  <div id="libraryApp"></div>
+
+<div id="newBookM" class="modal-overlay">
+    <div class="modal">
+        <h3>Yeni Eser</h3>
+        <input type="text" id="nbName" placeholder="Eser Adı">
+        <select id="nbCat">
+            <option value="Kişisel">Kişisel</option>
+            <option value="Okul">Okul</option>
+            <option value="Günlük">Günlük</option>
+        </select>
+        <input type="password" id="nbPass" placeholder="Şifre (İsteğe bağlı)">
+        <input type="color" id="nbColor" value="#5dd6c4">
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button onclick="closeM('newBookM')" style="background:#444">İptal</button>
+            <button onclick="createNewBook()">Oluştur</button>
+        </div>
+    </div>
+</div>
+
+<div id="passM" class="modal-overlay">
+    <div class="modal" style="text-align:center">
+        <h3>🔒 Kilitli Eser</h3>
+        <input type="password" id="passIn" placeholder="Şifre">
+        <button onclick="checkPass()" style="width:100%">Aç</button>
+        <button onclick="closeM('passM')" style="width:100%; background:none; margin-top:10px">Geri</button>
+    </div>
+</div>
+  </section>
+  
+<section id="pomodoro" class="page">
+  <div style="text-align:center; margin-bottom:20px;">
+    <h2>⏳ Odaklanma Zamanı</h2>
+    <div id="pomo-mode-indicator" class="pill" style="color:var(--accent)">MOD: Geri Sayım</div>
+  </div>
+
+  <div class="panel" style="padding:15px; margin-bottom:20px; display:flex; gap:10px; justify-content:center; align-items:center; flex-wrap:wrap;">
+      <div id="countdown-inputs" style="display:flex; gap:10px; align-items:center;">
+          <input type="number" id="workInput" value="25" style="width:70px; text-align:center; background:rgba(255,255,255,0.05); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:5px;">
+          <span style="color:var(--muted)">dakika</span>
+      </div>
+      <button onclick="toggleTimerMode()" id="modeSwitcher" class="action-btn" style="border-color:var(--accent2); padding: 8px 15px;">⏱️ Kronometreye Geç</button>
+  </div>
+
+  <div class="panel" style="padding:40px; text-align:center;">
+    <div id="pomo-display" style="font-size: 80px; font-weight: 800; font-family: var(--mono); color: var(--accent); margin-bottom: 25px; text-shadow: 0 0 20px rgba(93, 214, 196, 0.3);">25:00</div>
+    
+    <div style="display:flex; justify-content:center; gap:10px; flex-wrap: wrap;">
+      <button id="pomo-start" onclick="togglePomodoro()" style="width:110px; background:var(--accent); color:#000; font-weight:bold;">Başlat</button>
+      <button id="pomo-save" onclick="manualSave()" style="width:110px; background:var(--accent2); color:#000; font-weight:bold;">Kaydet</button>
+      <button onclick="resetPomodoro()" style="width:110px; background:rgba(255,255,255,0.1); color:var(--text);">Sıfırla</button>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top: 20px;">
+    <div class="panelHead"><strong>📊 Çalışma Günlüğü</strong></div>
+    <div class="tableWrap">
+      <table style="width:100%; border-collapse: collapse;">
+        <thead>
+          <tr style="text-align:left; border-bottom:1px solid var(--border);">
+            <th style="padding:10px;">Tarih</th>
+            <th style="padding:10px;">Süre</th>
+            <th style="padding:10px; text-align:right;">İşlem</th>
+          </tr>
+        </thead>
+        <tbody id="pomo-history-body">
+          </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="calendar" class="page">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+    <h2 id="calendar-month-year">Ocak 2026</h2>
+    <div style="display:flex; gap:10px;">
+      <button onclick="changeMonth(-1)">◀</button>
+      <button onclick="changeMonth(1)">▶</button>
+    </div>
+  </div>
+
+  <div class="panel" style="padding:10px;">
+    <div style="display:grid; grid-template-columns: repeat(7, 1fr); text-align:center; font-weight:bold; color:var(--accent); margin-bottom:10px; font-size:12px;">
+      <div>Pzt</div><div>Sal</div><div>Çar</div><div>Per</div><div>Cum</div><div>Cmt</div><div>Paz</div>
+    </div>
+    <div id="calendar-grid" style="display:grid; grid-template-columns: repeat(7, 1fr); gap:5px;"></div>
+  </div>
+
+  <div id="calModal" class="modal-overlay">
+    <div class="modal">
+      <h3 id="calModalTitle">Not Ekle</h3>
+      <textarea id="calNoteInput" placeholder="Hatırlatıcı veya notunuz..." 
+  style="width: 100%; min-height: 120px; background: #000; border: 1px solid var(--border); 
+  color: var(--text); padding: 10px; border-radius: 8px; font-family: var(--sans); resize: vertical;">
+</textarea>
+
+        <button onclick="closeM('calModal')" style="background:#444">İptal</button>
+        <button onclick="saveCalNote()">Kaydet</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pdf-tools" class="page">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+    <h2>📄 PDF Araçları</h2>
+  </div>
+
+  <div class="panel" style="padding:20px; margin-bottom: 20px;">
+    <h3 style="margin-top:0">PDF Görüntüle</h3>
+    <p style="color:var(--muted); font-size: 14px;">Okumak istediğin PDF dosyasını seç. Dosyalar sunucuya yüklenmez, sadece tarayıcında açılır.</p>
+    
+    <div style="margin-top: 15px;">
+        <input type="file" id="pdfInput" accept=".pdf" onchange="loadPDF(event)" style="display:none">
+        <button class="action-btn" onclick="document.getElementById('pdfInput').click()" style="width:100%; background: var(--accent); color: #000;">📁 PDF Dosyası Seç</button>
+    </div>
+  </div>
+<div id="pdfContainer" class="panel" style="display:none; max-height: 80vh; overflow: auto; background: #1a1a1a;">
+    <div style="padding: 15px; background: rgba(0,0,0,0.8); display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10;">
+        <span id="pdfName" style="font-size: 13px; color: var(--accent);">Belge.pdf</span>
+        <div style="display:flex; gap:10px;">
+            <button onclick="closePDF()" style="background:var(--warn); color:#000; padding: 5px 15px; border-radius: 8px;">Kapat</button>
+        </div>
+    </div>
+    <div id="pdfRenderArea" style="display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 20px;"></div>
+</div>
+</section>
+
+<section id="settings" class="page">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+    <h2>⚙️ Ayarlar</h2>
+  </div>
+
+  <div class="panel" style="padding:20px; margin-bottom: 20px;">
+    <h3 style="margin-top:0">💾 Veri Yönetimi</h3>
+    <p style="color:var(--muted); font-size: 14px;">Verilerini başka bir cihaza taşımak veya saklamak için yedekleyebilirsin.</p>
+    
+    <div class="quick-actions" style="grid-template-columns: 1fr 1fr; margin-top: 15px;">
+        <button class="action-btn" onclick="exportData()" style="background: var(--accent2); color: #000;">📥 Yedek Oluştur</button>
+        <button class="action-btn" onclick="document.getElementById('importFile').click()" style="background: var(--warn); color: #000;">📤 Yedek Yükle</button>
+    </div>
+    <input type="file" id="importFile" style="display:none" accept=".json" onchange="importData(event)">
+  </div>
+  
+  <div class="panel" style="padding:15px; border-color: rgba(255, 85, 85, 0.3);">
+    <h4 style="color:#ff5555; margin-top:0;">Tehlikeli Bölge</h4>
+    <p style="color:var(--muted); font-size: 12px; margin-bottom: 10px;">Bu işlem geri alınamaz. Tüm verileriniz temizlenir.</p>
+    <button onclick="resetEverything()" style="background:#ff5555; color:white; width:100%;">Tüm Verileri Sıfırla</button>
+  </div>
+</section>
+
+<script>
+  const schedule = [
+    {day:"Pazartesi", slot:1, start:"08:00", end:"08:40", code:"COĞ4", teacher:"Ö.AKS"},
+    {day:"Pazartesi", slot:2, start:"08:50", end:"09:30", code:"COĞ4", teacher:"Ö.AKS"},
+    {day:"Pazartesi", slot:3, start:"09:40", end:"10:20", code:"TÜRKD", teacher:"S.ŞEN"},
+    {day:"Pazartesi", slot:4, start:"10:30", end:"11:10", code:"DİNKÜL", teacher:"S.DĞR"},
+    {day:"Pazartesi", slot:5, start:"11:20", end:"12:00", code:"DİNKÜL", teacher:"S.DĞR"},
+    {day:"Pazartesi", slot:6, start:"13:00", end:"13:40", code:"FNUYG", teacher:"T.ÖZB"},
+    {day:"Pazartesi", slot:7, start:"13:50", end:"14:30", code:"İNG2", teacher:"R.GNR"},
+    {day:"Pazartesi", slot:8, start:"14:40", end:"15:20", code:"İNG2", teacher:"R.GNR"},
+    {day:"Salı", slot:1, start:"08:00", end:"08:40", code:"TÜRKD", teacher:"S.ŞEN"},
+    {day:"Salı", slot:2, start:"08:50", end:"09:30", code:"TÜRKD", teacher:"S.ŞEN"},
+    {day:"Salı", slot:3, start:"09:40", end:"10:20", code:"FENUYG", teacher:"G.MUM"},
+    {day:"Salı", slot:4, start:"10:30", end:"11:10", code:"İSLT11", teacher:"M.ADY"},
+    {day:"Salı", slot:5, start:"11:20", end:"12:00", code:"TKMT", teacher:"N.DRK"},
+    {day:"Salı", slot:6, start:"13:00", end:"13:40", code:"TKMT", teacher:"N.DRK"},
+    {day:"Salı", slot:7, start:"13:50", end:"14:30", code:"SOSBÇ", teacher:"Ü.BBR"},
+    {day:"Salı", slot:8, start:"14:40", end:"15:20", code:"SOSBÇ", teacher:"Ü.BBR"},
+    {day:"Çarşamba", slot:1, start:"08:00", end:"08:40", code:"MATM", teacher:"Ş.AKC"},
+    {day:"Çarşamba", slot:2, start:"08:50", end:"09:30", code:"MATM", teacher:"Ş.AKC"},
+    {day:"Çarşamba", slot:3, start:"09:40", end:"10:20", code:"MANT", teacher:"M.ŞUT"},
+    {day:"Çarşamba", slot:4, start:"10:30", end:"11:10", code:"MANT", teacher:"M.ŞUT"},
+    {day:"Çarşamba", slot:5, start:"11:20", end:"12:00", code:"BEDE", teacher:"E.ARS"},
+    {day:"Çarşamba", slot:6, start:"13:00", end:"13:40", code:"BEDE", teacher:"E.ARS"},
+    {day:"Çarşamba", slot:7, start:"13:50", end:"14:30", code:"FEL", teacher:"A.YLÇ"},
+    {day:"Çarşamba", slot:8, start:"14:40", end:"15:20", code:"FEL", teacher:"A.YLÇ"},
+    {day:"Perşembe", slot:1, start:"08:00", end:"08:40", code:"SOSY", teacher:"M.KRK"},
+    {day:"Perşembe", slot:2, start:"08:50", end:"09:30", code:"SOSY", teacher:"M.KRK"},
+    {day:"Perşembe", slot:3, start:"09:40", end:"10:20", code:"MATM", teacher:"Ş.AKC"},
+    {day:"Perşembe", slot:4, start:"10:30", end:"11:10", code:"MATM", teacher:"Ş.AKC"},
+    {day:"Perşembe", slot:5, start:"11:20", end:"12:00", code:"TARH", teacher:"Ü.BBR"},
+    {day:"Perşembe", slot:6, start:"13:00", end:"13:40", code:"TARH", teacher:"Ü.BBR"},
+    {day:"Perşembe", slot:7, start:"13:50", end:"14:30", code:"PSK", teacher:"M.KRK"},
+    {day:"Perşembe", slot:8, start:"14:40", end:"15:20", code:"PSK", teacher:"M.KRK"},
+    {day:"Cuma", slot:1, start:"08:00", end:"08:40", code:"MATM", teacher:"Ş.AKC"},
+    {day:"Cuma", slot:2, start:"08:50", end:"09:30", code:"MATM", teacher:"Ş.AKC"},
+    {day:"Cuma", slot:3, start:"09:40", end:"10:20", code:"TÜRKD", teacher:"S.ŞEN"},
+    {day:"Cuma", slot:4, start:"10:30", end:"11:10", code:"TÜRKD", teacher:"S.ŞEN"},
+    {day:"Cuma", slot:5, start:"11:20", end:"12:00", code:"COĞ4", teacher:"Ö.AKS"},
+    {day:"Cuma", slot:6, start:"13:00", end:"13:40", code:"COĞ4", teacher:"Ö.AKS"},
+    {day:"Cuma", slot:7, start:"13:50", end:"14:30", code:"OSMT", teacher:"V.KRS"},
+    {day:"Cuma", slot:8, start:"14:40", end:"15:20", code:"OSMT", teacher:"V.KRS"},
+  ];
+
+  const lessonMap = [
+    {code:"BEDE", name:"BEDEN EĞİTİMİ", hs:2, teacher:"ERTÜRK ARAS"},
+    {code:"COĞ4", name:"COĞRAFYA", hs:4, teacher:"ÖMER AKSU"},
+    {code:"DİNKÜL", name:"DİN KÜLTÜRÜ", hs:2, teacher:"SERPİL DOĞRUYOL"},
+    {code:"FEL", name:"FELSEFE", hs:2, teacher:"AYFER MERVE YALÇIN"},
+    {code:"FENUYG", name:"FEN UYGULAMALARI FİZİK", hs:1, teacher:"GÖKHAN MUMCU"},
+    {code:"FNUYG", name:"FEN UYGULAMALARI KİMYA", hs:1, teacher:"TURAN ÖZBAY"},
+    {code:"İNG2", name:"İNGİLİZCE", hs:2, teacher:"RABİA GÜNER"},
+    {code:"İSLT11", name:"İSLAM BİLİM TARİHİ", hs:1, teacher:"MERVE ADIYEKE"},
+    {code:"MANT", name:"MANTIK", hs:2, teacher:"MEHMET ŞUT"},
+    {code:"MATM", name:"MATEMATİK", hs:6, teacher:"ŞEYRAN AKCİN"},
+    {code:"OSMT", name:"OSMANLI TÜRKÇESİ", hs:2, teacher:"VEDAT ALİ KARASU"},
+    {code:"PSK", name:"PSİKOLOJİ", hs:2, teacher:"MUSA KARAKAN"},
+    {code:"SOSBÇ", name:"SOSYAL BİLİM ÇALIŞMALARI", hs:2, teacher:"ÜNAL BABUR"},
+    {code:"SOSY", name:"SOSYOLOJİ", hs:2, teacher:"MUSA KARAKAN"},
+    {code:"TARH", name:"TARİH", hs:2, teacher:"ÜNAL BABUR"},
+    {code:"TKMT", name:"TÜRK KÜLTÜR TARİHİ", hs:2, teacher:"NAZLI DORUK GÜLEÇ"},
+    {code:"TÜRKD", name:"TÜRK DİLİ VE EDEBİYATI", hs:5, teacher:"SEFER ŞEN"},
+  ];
+
+  const $ = (s)=>document.querySelector(s);
+  const dayOrder = ["Pazartesi","Salı","Çarşamba","Perşembe","Cuma"];
+  function lessonInfo(code){ return lessonMap.find(x => x.code === code); }
+
+  function isNow(item) {
+    const now = new Date();
+    const [sh, sm] = item.start.split(":").map(Number);
+    const [eh, em] = item.end.split(":").map(Number);
+    const s = new Date(); s.setHours(sh, sm, 0, 0);
+    const e = new Date(); e.setHours(eh, em, 0, 0);
+    const d = now.getDay();
+    const today = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"][d];
+    return today === item.day && now >= s && now <= e;
+  }
+
+  function updateDashboard() {
+    const now = new Date();
+    const days = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+    const todayName = days[now.getDay()];
+    
+    const curr = schedule.find(isNow);
+    const dashTitle = $("#dashLiveTitle");
+    const dashSub = $("#dashLiveSub");
+    const dashProgress = $("#dashProgress");
+    const countText = $("#countdownText");
+
+    if (curr) {
+        const [sh, sm] = curr.start.split(":").map(Number);
+        const [eh, em] = curr.end.split(":").map(Number);
+        const start = new Date(); start.setHours(sh, sm, 0, 0);
+        const end = new Date(); end.setHours(eh, em, 0, 0);
+        
+        const total = end - start;
+        const elapsed = now - start;
+        const percent = Math.max(0, Math.min(100, (elapsed / total) * 100));
+        
+        dashTitle.innerText = curr.code;
+        dashSub.innerText = `${curr.teacher} • ${curr.start} - ${curr.end}`;
+        dashProgress.style.width = percent + "%";
+        countText.innerText = `Dersin bitmesine ${Math.ceil((end - now) / 60000)} dakika kaldı.`;
+    } else {
+        dashTitle.innerText = "Ders Yok";
+        dashSub.innerText = "Şu an dinlenme zamanı.";
+        dashProgress.style.width = "0%";
+        countText.innerText = "";
+    }
+
+    const hws = JSON.parse(localStorage.getItem('da_hws') || '[]');
+    const notesCount = Object.keys(JSON.parse(localStorage.getItem("da_library") || "{}")).length;
+    const todaysLessons = schedule.filter(s => s.day === todayName).length;
+
+    $("#statHw").innerText = hws.length;
+    $("#statLessons").innerText = todaysLessons;
+    $("#statNotes").innerText = notesCount;
+
+    if(!$("#motivation-text").innerText) {
+        const quotes = ["Başarı, her gün tekrarlanan küçük çabaların toplamıdır.", "Zorluklar, başarının değerini artıran süslerdir.", "Gelecek, bugünden hazırlananlara aittir.", "Öğrenmek asla zihni yormaz.", "Hayal edebiliyorsan, yapabilirsin."];
+        $("#motivation-text").innerText = quotes[Math.floor(Math.random() * quotes.length)];
+    }
+    
+    $("#hintText").innerText = hws.length > 0 ? `Teslim etmen gereken ${hws.length} ödevin var.` : "Harika! Şu an için bekleyen acil bir görevin yok.";
+  }
+
+  function applyFilters() {
+    const text = $("#q").value.trim().toLowerCase();
+    const day = $("#day").value;
+    const filtered = schedule.filter(x => (day === "all" || x.day === day)).filter(x => {
+        const li = lessonInfo(x.code);
+        return [x.day, x.code, x.teacher, li?.name].join(" ").toLowerCase().includes(text);
+    }).sort((a,b) => dayOrder.indexOf(a.day) - dayOrder.indexOf(b.day) || a.slot - b.slot);
+
+    renderTable(filtered);
+    renderCards(filtered);
+    renderSimple(filtered);
+  }
+
+  function renderTable(rows){
+    $("#tbody").innerHTML = rows.map(r => `
+      <tr class="${isNow(r)?'now':''}">
+        <td><span class="pill"><span class="mini"></span>${r.day}</span></td>
+        <td class="mono">${r.slot}</td>
+        <td class="mono">${r.start}–${r.end}</td>
+        <td><strong>${r.code}</strong> <span style="color:var(--muted)">— ${lessonInfo(r.code)?.name}</span></td>
+        <td>${r.teacher}</td>
+      </tr>`).join("");
+  }
+
+  function renderCards(rows){
+    $("#cards").innerHTML = rows.map(r => `
+      <div class="card ${isNow(r)?'now':''}">
+        <div style="display:flex; justify-content:space-between; margin-bottom:8px"><strong>${r.day}</strong><span class="pill">${r.slot}. Ders</span></div>
+        <div class="mono" style="color:var(--accent2); font-size:12px">${r.start}–${r.end}</div>
+        <div style="margin-top:5px"><strong>${lessonInfo(r.code)?.name || r.code}</strong></div>
+        <div style="font-size:12px; color:var(--muted)">${r.teacher}</div>
+      </div>`).join("");
+  }
+
+  function renderSimple(rows){
+    const groups = []; let curr = null;
+    rows.forEach(r => {
+      if(curr && curr.day === r.day && curr.code === r.code && r.slot === curr.lastSlot+1){
+        curr.count++; curr.end = r.end; curr.lastSlot = r.slot;
+      } else { curr = {...r, count:1, lastSlot:r.slot}; groups.push(curr); }
+    });
+    $("#simpleList").innerHTML = groups.map(g => `
+      <div class="simpleItem ${isNow(g)?'now':''}">
+        <div><strong>${lessonInfo(g.code)?.name || g.code}</strong> ${g.count>1?`<span class="countBadge">${g.count}X</span>`:''}</div>
+        <div style="text-align:right" class="mono">${g.start}–${g.end}<br><small>${g.day}</small></div>
+      </div>`).join("");
+  }
+
+  function toggleMenu() {
+    $("#drawer").classList.toggle('open');
+    const isO = $("#drawer").classList.contains('open');
+    $("#b1").style.transform = isO ? "rotate(45deg) translate(5px, 6px)" : "none";
+    $("#b2").style.opacity = isO ? "0" : "1";
+    $("#b3").style.transform = isO ? "rotate(-45deg) translate(5px, -6px)" : "none";
+  }
+
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    $(`#${id}`).classList.add('active');
+    if (id === 'notes') { renderNav(); showLibrary(); }
+    if ($("#drawer").classList.contains('open')) toggleMenu();
+    window.scrollTo(0,0);
+    if (id === 'calendar') renderCalendar();
+  }
+
+  function syncView() {
+    const v = $("#view").value;
+    $("#tableView").style.display = (v === "table") ? "block" : "none";
+    $("#cardsView").style.display = (v === "cards") ? "block" : "none";
+    $("#simpleView").style.display = (v === "simple") ? "block" : "none";
+  }
+
+  function fillHwLessons() {
+    const lessons = [...new Set(lessonMap.map(l => l.code))];
+    $("#hwLesson").innerHTML = lessons.map(l => `<option value="${l}">${l}</option>`).join("");
+  }
+
+  function addAdvancedHW() {
+    const title = $("#hwTitle").value;
+    const lesson = $("#hwLesson").value;
+    const date = $("#hwDate").value;
+    const priority = $("#hwPriority").value;
+    if (!title || !date) { alert("Lütfen konu ve tarih seçin!"); return; }
+    const hws = JSON.parse(localStorage.getItem('da_hws') || '[]');
+    hws.push({ title, lesson, date, priority, id: Date.now() });
+    localStorage.setItem('da_hws', JSON.stringify(hws));
+    $("#hwTitle").value = "";
+    renderAdvancedHw();
+    updateDashboard();
+  }
+
+  function renderAdvancedHw() {
+    const hws = JSON.parse(localStorage.getItem('da_hws') || '[]');
+    hws.sort((a,b) => new Date(a.date) - new Date(b.date));
+    $("#hwList").innerHTML = hws.map(h => `
+        <div class="hw-item">
+            <div class="hw-content">
+                <div style="display:flex; align-items:center; gap:8px;"><div class="priority-dot ${h.priority}"></div><strong>${h.lesson}</strong></div>
+                <div style="margin:4px 0; color:var(--text)">${h.title}</div>
+                <div class="hw-meta"><span class="deadline-badge">📅 ${h.date}</span></div>
+            </div>
+            <button onclick="delHw(${h.id})" style="background:none; color:var(--warn); font-size:18px;">✕</button>
+        </div>`).join("");
+    $("#hwStats").innerText = `${hws.length} Bekleyen Ödev`;
+  }
+
+  window.delHw = (id) => {
+    let hws = JSON.parse(localStorage.getItem('da_hws') || '[]');
+    hws = hws.filter(h => h.id !== id);
+    localStorage.setItem('da_hws', JSON.stringify(hws));
+    renderAdvancedHw();
+    updateDashboard();
+  };
+function renderLists() {
+    const items = JSON.parse(localStorage.getItem('da_todo') || '[]');
+    const listEl = $("#todoList");
+    
+    if (items.length === 0) {
+        listEl.innerHTML = `<p style="text-align:center; color:var(--muted); font-size:14px;">Henüz görev eklenmemiş.</p>`;
+        return;
+    }
+
+    listEl.innerHTML = items.map((it, i) => `
+        <div class="todo-item ${it.completed ? 'completed' : ''}">
+            <div class="todo-content">
+                <input type="checkbox" class="todo-check" ${it.completed ? 'checked' : ''} onchange="toggleTodo(${i})">
+                <span>${it.text}</span>
+            </div>
+            <button onclick="delItem('todo', ${i})" style="background:none; color:var(--warn); border:none; cursor:pointer;">✕</button>
+        </div>
+    `).join('');
+}
+  function addItem(t) {
+    const val = $("#todoInp").value; 
+    if (!val) return;
+    const items = JSON.parse(localStorage.getItem('da_todo') || '[]');
+    items.push({ text: val, completed: false });
+    localStorage.setItem('da_todo', JSON.stringify(items));
+    $("#todoInp").value = '';
+    renderLists();
+}
+
+function toggleTodo(index) {
+    const items = JSON.parse(localStorage.getItem('da_todo') || '[]');
+    items[index].completed = !items[index].completed;
+    localStorage.setItem('da_todo', JSON.stringify(items));
+    renderLists();
+}
+
+function clearCompleted() {
+    let items = JSON.parse(localStorage.getItem('da_todo') || '[]');
+    items = items.filter(it => !it.completed);
+    localStorage.setItem('da_todo', JSON.stringify(items));
+    renderLists();
+}
+  window.delItem = (t, i) => { 
+    const items = JSON.parse(localStorage.getItem('da_' + t)); 
+    items.splice(i, 1); 
+    localStorage.setItem('da_' + t, JSON.stringify(items)); 
+    renderLists(); 
+};
+
+  let libData = JSON.parse(localStorage.getItem("da_library") || "{}");
+  let curCat = "Hepsi", curBook = null, curPage = 0, isPre = false, tempKey = null;
+  const conv = new showdown.Converter();
+  const saveLib = () => localStorage.setItem("da_library", JSON.stringify(libData));
+  const openM = (id) => $(`#${id}`).style.display = 'flex';
+  const closeM = (id) => $(`#${id}`).style.display = 'none';
+
+  function renderNav() {
+    const cats = ["Hepsi", "Kişisel", "Okul", "Günlük"];
+    $("#catNav").innerHTML = cats.map(c => `<button class="cat-btn ${curCat === c ? 'active' : ''}" onclick="curCat='${c}';renderNav();showLibrary();">${c}</button>`).join("");
+  }
+
+  function showLibrary(query = "") {
+    let keys = Object.keys(libData).filter(k => (curCat === "Hepsi" || libData[k].category === curCat) && k.toLowerCase().includes(query.toLowerCase()));
+    $("#libraryApp").innerHTML = `<div class="shelf">${keys.map(name => `
+      <div class="book-cover" style="background: linear-gradient(145deg, ${libData[name].color}, #070c16)" onclick="clickBook('${name}')">
+        <div style="font-size:10px; color:var(--accent)">${libData[name].category.toUpperCase()}</div>
+        <div style="font-weight:bold; font-size:16px;">${name} ${libData[name].password ? '🔒' : ''}</div>
+        <div style="font-size:11px; color:var(--muted)">${libData[name].pages.length} Sayfa</div>
+      </div>`).join("")}</div>`;
+  }
+
+  function createNewBook() {
+    const n = $("#nbName").value; if (!n || libData[n]) return;
+    libData[n] = { category: $("#nbCat").value, password: $("#nbPass").value || null, color: $("#nbColor").value, pages: [""] };
+    saveLib(); closeM('newBookM'); showLibrary(); updateDashboard();
+  }
+
+  function clickBook(n) { if (libData[n].password) { tempKey = n; openM('passM'); } else openBook(n); }
+  function checkPass() { if ($("#passIn").value === libData[tempKey].password) { closeM('passM'); openBook(tempKey); $("#passIn").value = ""; } else alert("Hatalı!"); }
+  function openBook(n) { curBook = n; curPage = 0; isPre = false; renderEditor(); }
+
+  function renderEditor() {
+    $("#libraryApp").innerHTML = `<div class="editor-container">
+        <div style="display:flex; justify-content:space-between; margin-bottom:15px"><button onclick="showLibrary()" style="background:none; color:var(--accent)">⬅ Geri</button><strong>${curBook}</strong><button onclick="delBook()" style="background:none; color:var(--warn)">Sil</button></div>
+        <button onclick="isPre=!isPre;renderEditor()">${isPre ? '✍️ Düzenle' : '👁️ Önizle'}</button>
+        <textarea id="editor" oninput="libData[curBook].pages[curPage]=this.value;saveLib()" style="display:${isPre ? 'none' : 'block'}">${libData[curBook].pages[curPage]}</textarea>
+        <div id="preview" style="display:${isPre ? 'block' : 'none'}">${isPre ? conv.makeHtml(libData[curBook].pages[curPage]) : ''}</div>
+        <div style="display:flex; justify-content:space-between; margin-top:15px"><button onclick="curPage=Math.max(0,curPage-1);renderEditor()">◀</button><span>${curPage + 1} / ${libData[curBook].pages.length}</span><button onclick="if(curPage==libData[curBook].pages.length-1)libData[curBook].pages.push('');curPage++;renderEditor()">▶</button></div>
+    </div>`;
+  }
+
+  function delBook() { if(confirm("Silinsin mi?")) { delete libData[curBook]; saveLib(); showLibrary(); updateDashboard(); } }
+  function searchLib(q) { showLibrary(q); }
+
+  window.onload = () => {
+    $("#mapBody").innerHTML = lessonMap.map(l => `<tr><td>${l.code}</td><td>${l.name}</td><td>${l.hs}</td><td>${l.teacher}</td></tr>`).join("");
+    $("#q").addEventListener("input", applyFilters);
+    $("#day").addEventListener("change", applyFilters);
+    $("#view").addEventListener("change", syncView);
+    applyFilters(); 
+    renderLists();
+    fillHwLessons();
+    renderAdvancedHw();
+    updateDashboard();
+    setInterval(updateDashboard, 30000);
+    renderPomoHistory();
+  };
+  function updateClock() {
+    const now = new Date();
+    
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const seconds = String(now.getSeconds()).padStart(2, '0');
+    $("#live-clock").innerText = `${hours}:${minutes}:${seconds}`;
+
+    const options = { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' };
+    $("#live-date").innerText = now.toLocaleDateString('tr-TR', options);
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+let timer;
+let isRunning = false;
+let timerMode = 'countdown';
+let timeLeft = 25 * 60;
+let elapsedSeconds = 0;
+let startTime = null;
+
+function toggleTimerMode() {
+    if (isRunning) { alert("Sayaç çalışırken mod değiştiremezsin!"); return; }
+    
+    timerMode = (timerMode === 'countdown') ? 'stopwatch' : 'countdown';
+    const indicator = $("#pomo-mode-indicator");
+    const inputs = $("#countdown-inputs");
+    const switcher = $("#modeSwitcher");
+
+    if (timerMode === 'stopwatch') {
+        indicator.innerText = "MOD: Kronometre";
+        inputs.style.display = "none";
+        switcher.innerText = "⏳ Geri Sayıma Geç";
+        updatePomoDisplay(0);
+        elapsedSeconds = 0;
+    } else {
+        indicator.innerText = "MOD: Geri Sayım";
+        inputs.style.display = "flex";
+        switcher.innerText = "⏱️ Kronometreye Geç";
+        resetPomodoro();
+    }
+}
+
+function updatePomoDisplay(seconds) {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = seconds % 60;
+    
+    const display = (h > 0) 
+        ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+        : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    
+    $("#pomo-display").innerText = display;
+}
+
+function togglePomodoro() {
+    if (isRunning) {
+        clearInterval(timer);
+        $("#pomo-start").innerText = "Devam Et";
+    } else {
+        if (timerMode === 'countdown' && !startTime) {
+            timeLeft = (parseInt($("#workInput").value) || 25) * 60;
+        }
+        
+        timer = setInterval(() => {
+            if (timerMode === 'countdown') {
+                if (timeLeft > 0) {
+                    timeLeft--;
+                    elapsedSeconds++;
+                    updatePomoDisplay(timeLeft);
+                } else {
+                    finishCountdown();
+                }
+            } else {
+                elapsedSeconds++;
+                updatePomoDisplay(elapsedSeconds);
+            }
+        }, 1000);
+        $("#pomo-start").innerText = "Durdur";
+        startTime = new Date();
+    }
+    isRunning = !isRunning;
+}
+
+function manualSave() {
+    if (elapsedSeconds < 1) {
+        return; 
+    }
+    saveToDatabase();
+}
+
+function saveToDatabase() {
+    const history = JSON.parse(localStorage.getItem('da_pomo_history') || '[]');
+    const session = {
+        date: new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'short' }),
+        duration: elapsedSeconds
+    };
+    
+    history.unshift(session);
+    localStorage.setItem('da_pomo_history', JSON.stringify(history.slice(0, 30)));
+    elapsedSeconds = 0; 
+    if(timerMode === 'stopwatch') {
+        resetPomodoro();
+    }
+    renderPomoHistory();
+}
+
+function finishCountdown() {
+    clearInterval(timer);
+    isRunning = false;
+    
+    if (elapsedSeconds > 0) {
+        saveToDatabase();
+    }
+
+    new Audio('https://actions.google.com/sounds/v1/alarms/beep_short.ogg').play();
+    
+    alert("Süre doldu ve çalışman günlüğe otomatik olarak kaydedildi!"); 
+    $("#pomo-start").innerText = "Başlat";
+}
+
+function resetPomodoro() {
+    clearInterval(timer);
+    isRunning = false;
+    elapsedSeconds = 0;
+    startTime = null;
+    if (timerMode === 'countdown') {
+        timeLeft = (parseInt($("#workInput").value) || 25) * 60;
+        updatePomoDisplay(timeLeft);
+    } else {
+        updatePomoDisplay(0);
+    }
+    $("#pomo-start").innerText = "Başlat";
+}
+
+function renderPomoHistory() {
+    const history = JSON.parse(localStorage.getItem('da_pomo_history') || '[]');
+    const container = $("#pomo-history-body");
+    if(!container) return;
+
+    container.innerHTML = history.map((s, index) => {
+        const h = Math.floor(s.duration / 3600);
+        const m = Math.floor((s.duration % 3600) / 60);
+        const sec = s.duration % 60;
+        const durationStr = h > 0 ? `${h}sa ${m}dk ${sec}sn` : `${m}dk ${sec}sn`;
+        
+        return `<tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+            <td style="padding:10px; color:var(--muted);">${s.date}</td>
+            <td style="padding:10px;"><strong>${durationStr}</strong></td>
+            <td style="padding:10px; text-align:right;">
+                <button onclick="deletePomoRecord(${index})" style="background:none; color:#ff5555; border:none; cursor:pointer; font-size:16px;">🗑️</button>
+            </td>
+        </tr>`;
+    }).join("");
+}
+
+function saveToDatabase() {
+    const history = JSON.parse(localStorage.getItem('da_pomo_history') || '[]');
+    const session = {
+        date: new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'short' }),
+        duration: elapsedSeconds
+    };
+    
+    history.unshift(session);
+    localStorage.setItem('da_pomo_history', JSON.stringify(history.slice(0, 30)));
+    elapsedSeconds = 0; 
+    if(timerMode === 'stopwatch') resetPomodoro();
+    renderPomoHistory();
+}
+
+function deletePomoRecord(index) {
+{
+        let history = JSON.parse(localStorage.getItem('da_pomo_history') || '[]');
+        history.splice(index, 1);
+        localStorage.setItem('da_pomo_history', JSON.stringify(history));
+        renderPomoHistory();
+    }
+}
+
+let currentCalDate = new Date();
+let selectedDateKey = null;
+
+function renderCalendar() {
+    const grid = $("#calendar-grid");
+    const monthYear = $("#calendar-month-year");
+    grid.innerHTML = "";
+
+    const year = currentCalDate.getFullYear();
+    const month = currentCalDate.getMonth();
+    
+    monthYear.innerText = new Intl.DateTimeFormat('tr-TR', { month: 'long', year: 'numeric' }).format(currentCalDate);
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const startingDay = firstDay === 0 ? 6 : firstDay - 1;
+
+    for (let i = 0; i < startingDay; i++) {
+        grid.innerHTML += `<div style="opacity:0"></div>`;
+    }
+    const notes = JSON.parse(localStorage.getItem('da_cal_notes') || '{}');
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dateKey = `${year}-${month + 1}-${day}`;
+        const isToday = new Date().toDateString() === new Date(year, month, day).toDateString();
+        const dayNote = notes[dateKey] ? `<div class="cal-note">${notes[dateKey]}</div>` : "";
+
+        grid.innerHTML += `
+            <div class="cal-day ${isToday ? 'today' : ''}" onclick="openCalModal('${dateKey}')">
+                <span style="font-size:12px; color:var(--muted)">${day}</span>
+                ${dayNote}
+            </div>`;
+    }
+}
+
+function changeMonth(step) {
+    currentCalDate.setMonth(currentCalDate.getMonth() + step);
+    renderCalendar();
+}
+
+function openCalModal(key) {
+    selectedDateKey = key;
+    const notes = JSON.parse(localStorage.getItem('da_cal_notes') || '{}');
+    $("#calNoteInput").value = notes[key] || "";
+    $("#calModalTitle").innerText = `${key} Tarihli Not`;
+    openM('calModal');
+}
+
+function saveCalNote() {
+    const notes = JSON.parse(localStorage.getItem('da_cal_notes') || '{}');
+    const val = $("#calNoteInput").value.trim();
+    
+    if (val) notes[selectedDateKey] = val;
+    else delete notes[selectedDateKey];
+
+    localStorage.setItem('da_cal_notes', JSON.stringify(notes));
+    closeM('calModal');
+    renderCalendar();
+}
+function resetEverything() {
+    if(confirm("Tüm ödevleriniz, kütüphaneniz, takvim notlarınız ve yapılacaklar listeniz kalıcı olarak silinecek. Emin misiniz?")) {
+        localStorage.clear();
+        libData = {}; 
+        window.location.hash = "";
+        location.reload(true);
+    }
+}
+
+function exportData() {
+    const allData = {
+        hws: localStorage.getItem('da_hws'),
+        todo: localStorage.getItem('da_todo'),
+        library: localStorage.getItem('da_library'),
+        cal_notes: localStorage.getItem('da_cal_notes'),
+        pomo_history: localStorage.getItem('da_pomo_history')
+    };
+    
+    const dataStr = JSON.stringify(allData);
+    const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+    const fileName = 'DarkAsist_FullYedek_' + new Date().toISOString().slice(0,10) + '.json';
+    
+    let linkElement = document.createElement('a');
+    linkElement.setAttribute('href', dataUri);
+    linkElement.setAttribute('download', fileName);
+    linkElement.click();
+}
+
+function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const data = JSON.parse(e.target.result);
+            if (confirm("Yedek dosyası yüklenecek. Mevcut veriler silinebilir. Onaylıyor musun?")) {
+                if (data.hws) localStorage.setItem('da_hws', data.hws);
+                if (data.todo) localStorage.setItem('da_todo', data.todo);
+                if (data.library) localStorage.setItem('da_library', data.library);
+                if (data.cal_notes) localStorage.setItem('da_cal_notes', data.cal_notes);
+                if (data.pomo_history) localStorage.setItem('da_pomo_history', data.pomo_history);
+                alert("Tüm veriler başarıyla yüklendi!");
+                location.reload();
+            }
+        } catch (err) {
+            alert("Hata: Geçersiz yedek dosyası!");
+        }
+    };
+    reader.readAsText(file);
+}
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+async function loadPDF(event) {
+    const file = event.target.files[0];
+    if (!file || file.type !== "application/pdf") {
+        alert("Lütfen geçerli bir PDF seçin.");
+        return;
+    }
+
+    const renderArea = $("#pdfRenderArea");
+    const container = $("#pdfContainer");
+    $("#pdfName").innerText = file.name;
+    renderArea.innerHTML = "<p id='loadingPdf'>Yükleniyor...</p>";
+    container.style.display = 'block';
+    container.scrollIntoView({ behavior: 'smooth' });
+
+    const reader = new FileReader();
+    reader.onload = async function() {
+        const typedarray = new Uint8Array(this.result);
+        try {
+            const pdf = await pdfjsLib.getDocument(typedarray).promise;
+            renderArea.innerHTML = "";
+            
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const viewport = page.getViewport({ scale: 1.5 });
+                
+                const canvas = document.createElement("canvas");
+                const context = canvas.getContext("2d");
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                canvas.style.maxWidth = "100%";
+                canvas.style.height = "auto";
+                canvas.style.borderRadius = "8px";
+                canvas.style.boxShadow = "0 4px 15px rgba(0,0,0,0.5)";
+
+                renderArea.appendChild(canvas);
+
+                await page.render({
+                    canvasContext: context,
+                    viewport: viewport
+                }).promise;
+            }
+        } catch (err) {
+            alert("PDF okunurken hata oluştu: " + err.message);
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function closePDF() {
+    $("#pdfContainer").style.display = 'none';
+    $("#pdfRenderArea").innerHTML = "";
+    $("#pdfInput").value = "";
+}
+</script>
+</body>
+</html>
